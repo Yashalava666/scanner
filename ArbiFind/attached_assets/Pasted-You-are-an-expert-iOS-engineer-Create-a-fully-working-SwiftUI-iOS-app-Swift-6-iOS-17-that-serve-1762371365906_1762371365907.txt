@@ -1,0 +1,115 @@
+You are an expert iOS engineer. Create a fully working SwiftUI iOS app (Swift 6, iOS 17+) that serves as a private control panel for my existing Telegram bot (arbitrage watcher). The app is for personal use only (no App Store). I’ll design in Replit and then open in Xcode to run on my iPhone.
+Goals
+Pure SwiftUI app that compiles without external dependencies.
+Two integration modes:
+BackendMode.rest — call my bot’s REST API (preferred).
+BackendMode.telegramDirect — fallback that calls Telegram Bot API directly (sendMessage, sendPhoto).
+Clean architecture (Models → Networking → ViewModels → Views). Use async/await, @MainActor, ObservableObject.
+No placeholders that break compile; include sample data & previews.
+Assumptions (make these configurable)
+I’ll fill these later in Settings:
+BASE_URL (e.g., https://my-bot.example.com/api) for REST mode.
+TELEGRAM_BOT_TOKEN
+TELEGRAM_ADMIN_CHAT_ID (my private chat/channel/user id)
+Optional: ADMIN_PIN (local app PIN to protect settings)
+REST Contract (implement client; also provide a mock so the app runs without a server)
+GET /status → { running: Bool, lastCheckTs: ISO8601, alertsToday: Int }
+GET /alerts?limit=50 → [{ id, title, price, url, postedAt, images: [url], source, location }]
+POST /filters body: { include: [String], exclude: [String], priceMin: Double?, priceMax: Double? } → 204
+GET /filters → current config
+POST /control body: { action: "start" | "stop" | "restart" } → 202
+All endpoints return JSON and standard errors.
+Telegram Direct (fallback)
+Implement minimal TelegramGateway using URLSession:
+sendMessage(text:String) → https://api.telegram.org/bot{TOKEN}/sendMessage with chat_id.
+sendPhoto(url:String?, imageData:Data?) → sendPhoto multipart.
+Provide a simple “Send test message” action from the app.
+App Features & Screens
+Onboarding/Mode Select
+Toggle: Backend mode = REST or Telegram Direct.
+DashboardView
+Shows bot status (running/last check/alerts today).
+Buttons: Start / Stop / Restart (REST only; hide otherwise).
+“Send test message” (both modes).
+AlertsView
+List of recent alerts (title, price, source, relative time).
+Detail view with image carousel (remote image caching), open listing URL via Link.
+FilterEditorView
+Editable include/exclude keyword chips, price min/max.
+Save → POST /filters.
+SettingsView
+Fields for BASE_URL, BOT_TOKEN, ADMIN_CHAT_ID, ADMIN_PIN.
+Mode selector (REST / Telegram Direct).
+Store secrets in Keychain when possible; otherwise UserDefaults.
+Import/Export JSON for filter presets.
+Local notifications
+Optional background refresh (BGTaskScheduler) that hits /alerts and triggers a local notification on new unseen IDs (REST mode only). Provide a safe default and a toggle.
+Error handling
+User-friendly toasts/banners on network errors.
+Automatic retry/backoff.
+Project Structure (generate all files)
+TelegramArbAppApp.swift (App entry, sets up environment)
+Models/
+Alert.swift (id:String, title:String, price:Double?, url:URL, postedAt:Date, images:[URL], source:String?, location:String?)
+FilterConfig.swift (include:[String], exclude:[String], priceMin:Double?, priceMax:Double?)
+BotStatus.swift (running:Bool, lastCheck:Date?, alertsToday:Int)
+AppMode.swift (enum BackendMode { case rest, telegramDirect })
+Networking/
+APIClient.swift (generic GET/POST with async throws; baseURL; JSON coders; response decoding)
+RESTBackend.swift (uses APIClient; implements getStatus, getAlerts, getFilters, setFilters, control)
+TelegramGateway.swift (sendMessage, sendPhoto; includes simple multipart builder)
+ImageCache.swift (URLCache-backed image loader with async image)
+Security/
+KeychainHelper.swift (save/read/delete generic passwords)
+SecretsStore.swift (loads/saves BASE_URL, BOT_TOKEN, CHAT_ID, ADMIN_PIN with Keychain fallback; UserDefaults as backup)
+ViewModels/
+AppState.swift (@MainActor, holds mode, secrets, and singleton backends)
+DashboardVM.swift
+AlertsVM.swift (dedupe by alert id; keep seenIDs in UserDefaults)
+FiltersVM.swift
+Views/
+ContentView.swift (TabView: Dashboard, Alerts, Filters, Settings)
+DashboardView.swift
+AlertsView.swift, AlertRow.swift, AlertDetailView.swift
+FilterEditorView.swift
+SettingsView.swift
+Utility: ToastView.swift
+Background/
+BackgroundRefresh.swift (register task identifier, schedule, fetch alerts, post local notifications for new IDs)
+Add Info.plist entries for background fetch & notifications.
+Support/
+MockData.swift (sample alerts/status/filters for Previews & offline)
+AppConstants.swift (task identifiers, user defaults keys)
+README.md (clear run steps)
+Tests/
+NetworkingTests.swift (decode sample JSON, verify endpoints)
+ViewModelTests.swift (state transitions, dedupe)
+UI/UX
+SwiftUI, modern, light/dark adaptive.
+Use SF Symbols only. No third-party libs.
+Pull-to-refresh on Alerts.
+Chip-style editors for keywords (simple text fields with add/remove).
+Confirmations for Start/Stop/Restart.
+Implementation Details
+Use JSONDecoder with .iso8601 date strategy.
+Provide a MockRESTBackend that returns deterministic sample data so the app runs without a server.
+Image loading: use AsyncImage with custom cache; graceful fallback placeholder.
+Local notifications: request authorization on first launch; if denied, show non-blocking tip. Background fetch should be cautious (e.g., 30–60 min) and can be disabled.
+Security
+Never hardcode tokens. Secrets are editable only in Settings and saved in Keychain (fall back to UserDefaults).
+Gate Settings changes with optional ADMIN_PIN. If set, prompt before showing secrets.
+Deliverables
+All Swift files listed above with compiling code.
+A working Preview for DashboardView, AlertsView, and FilterEditorView using MockData.
+README.md with:
+How to open in Xcode and run on device (Developer Mode, free provisioning).
+How to switch modes and fill secrets.
+REST contract recap.
+No TODOs left that block compiling.
+Acceptance Criteria
+The project builds cleanly on iOS 17+ with no external packages.
+Switching to Mock backend renders lists & details with sample alerts.
+In REST mode, network calls are encapsulated in RESTBackend.
+In Telegram mode, tapping “Send test message” hits Telegram Bot API and shows success/error.
+Filters save & load via REST; in mock mode, they persist locally.
+Now generate the entire project source with the file tree and complete code for each file.
